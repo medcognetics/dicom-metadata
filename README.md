@@ -1,7 +1,17 @@
-# DICOM Structs
+# DICOM Metadata
 
-Library and CLI interface for manipulating DICOM files, primarly focusing on DICOM to Parquet conversion and
-the preparation of DICOM files for ingestion into a data warehouse. Note, [Data Wranger](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.datawrangler) is a great tool for inspecting Parquet files.
+Library and CLI interface for manipulating DICOM files, primarily focusing on DICOM to Parquet conversion and
+the preparation of DICOM files for ingestion into a data warehouse. Note, [Data Wrangler](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.datawrangler) is a great tool for inspecting Parquet files.
+
+This package provides multiple CLI tools as separate binaries within a single Rust crate.
+
+## Installation
+
+```bash
+cargo install --path .
+```
+
+This will install all three binaries: `dicom-to-parquet`, `collect-parquet`, and `dicom-symlink`.
 
 ## Usage
 
@@ -41,6 +51,25 @@ Arguments:
   <OUTPUT_PATH>  Path to write output to
 
 Options:
+  -h, --help     Print help
+  -V, --version  Print version
+```
+
+### Create Symbolic Links for DICOM files
+
+Use `dicom-symlink` to create symbolic links to DICOM files organized by StudyInstanceUID and SOPInstanceUID. This is useful for organizing DICOM files in a structured directory hierarchy.
+
+```
+Create symbolic links to DICOM files organized by metadata
+
+Usage: dicom-symlink [OPTIONS] <SOURCE_DIR> <OUTPUT_DIR>
+
+Arguments:
+  <SOURCE_DIR>  Directory of DICOM files to process
+  <OUTPUT_DIR>  Directory to write symbolic links to
+
+Options:
+      --resolve  Resolve symbolic links when creating new ones
   -h, --help     Print help
   -V, --version  Print version
 ```

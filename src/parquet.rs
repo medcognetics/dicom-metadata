@@ -40,7 +40,7 @@ pub type DicomElement = DataElement<InMemDicomObject>;
 /// # Examples
 ///
 /// ```
-/// use dicom_structs_core::parquet::snake_case;
+/// use dicom_metadata::parquet::snake_case;
 /// let s = "SOPInstanceUID";
 /// let expected = "sop_instance_uid";
 /// let result = snake_case(s);
@@ -248,7 +248,7 @@ impl FromDicom for ArrayRef {
         // Convert each sequence element to a JSON string
         let sub_jsons = seq
             .items()
-            .into_iter()
+            .iter()
             .map(DicomJson::from)
             .filter_map(|x| serde_json::to_value(&x).ok())
             .map(|x| x.to_string())
@@ -328,7 +328,7 @@ pub fn dicom_file_to_parquet(
     if overrides.is_some() {
         for (tag, value) in overrides.unwrap() {
             // Map string tag to a tag enum
-            let tag = StandardDataDictionary::default()
+            let tag = StandardDataDictionary
                 .by_name(tag)
                 .ok_or(Error::TagNotFound {
                     tag_name: tag.to_string(),
@@ -382,9 +382,10 @@ pub fn dicom_to_parquet(
         .meta()
         .to_element_iter()
         .map(|e| e.into_parts())
-        .filter_map(|(header, value)| match value.into_primitive() {
-            Some(v) => Some(InMemElement::new(header.tag, header.vr(), v)),
-            None => None,
+        .filter_map(|(header, value)| {
+            value
+                .into_primitive()
+                .map(|v| InMemElement::new(header.tag, header.vr(), v))
         })
         .collect::<Vec<_>>();
 
@@ -410,15 +411,12 @@ pub fn dicom_to_parquet(
             header.tag != tags::SOP_INSTANCE_UID && header.tag != tags::STUDY_INSTANCE_UID;
 
         let field = DataType::from_dicom_element(element)
-            .and_then(|dtype| Some(Field::new(tag_name, dtype, nullable)));
+            .map(|dtype| Field::new(tag_name, dtype, nullable));
         let array = ArrayRef::from_dicom_element(element);
 
-        match (field, array) {
-            (Some(f), Some(a)) => {
-                fields.push(f);
-                arrays.push(a);
-            }
-            _ => {}
+        if let (Some(f), Some(a)) = (field, array) {
+            fields.push(f);
+            arrays.push(a);
         }
     }
 

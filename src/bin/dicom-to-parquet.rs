@@ -5,8 +5,8 @@ use dicom::core::{DataDictionary, VR};
 use dicom::dictionary_std::tags;
 use dicom::dictionary_std::StandardDataDictionary;
 use dicom::object::AccessError;
-use dicom_structs_core::dicom::{is_dicom_file, open_dicom};
-use dicom_structs_core::parquet::dicom_to_parquet;
+use dicom_metadata::dicom::{is_dicom_file, open_dicom};
+use dicom_metadata::parquet::dicom_to_parquet;
 use indicatif::{ParallelProgressIterator, ProgressBar, ProgressStyle};
 use log::{error, info, warn};
 use rayon::prelude::*;
@@ -64,7 +64,7 @@ fn convert_dicom_file(
     if overrides.is_some() {
         for (tag, value) in overrides.unwrap() {
             // Map string tag to a tag enum
-            let tag = StandardDataDictionary::default()
+            let tag = StandardDataDictionary
                 .by_name(tag)
                 .ok_or(Error::new(
                     std::io::ErrorKind::Other,
@@ -261,7 +261,7 @@ fn run(args: Args) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
         std::process::exit(1);
     }
 
-    let overrides = HashMap::from_iter(args.tags.into_iter());
+    let overrides = HashMap::from_iter(args.tags);
     let overrides = match overrides.is_empty() {
         true => None,
         false => Some(&overrides),

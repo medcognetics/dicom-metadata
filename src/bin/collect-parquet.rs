@@ -4,7 +4,7 @@ use arrow::datatypes::{Field, Schema};
 use arrow::error::ArrowError;
 use clap::Parser;
 use crossbeam_channel::{bounded, Receiver, Sender};
-use dicom_structs_core::error::Error;
+use dicom_metadata::error::Error;
 use indicatif::{ParallelProgressIterator, ProgressBar, ProgressStyle};
 use log::{info, warn};
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
@@ -95,7 +95,7 @@ fn read_parquet(
     let _ = batch
         .schema()
         .index_of("PixelData")
-        .and_then(|i| Ok(batch.remove_column(i)));
+        .map(|i| batch.remove_column(i));
 
     Ok(batch)
 }
@@ -169,7 +169,7 @@ fn cast_record_to_schema(record: &RecordBatch, schema: &Schema) -> Result<Record
                 // Otherwise create a null array of the correct type
                 _ => Ok(arrow::array::new_null_array(
                     f.data_type(),
-                    record.num_rows() as usize,
+                    record.num_rows(),
                 )),
             }
         })
@@ -289,7 +289,7 @@ fn collect_parquet_files(
     paths
         .into_par_iter()
         .progress_with(pb)
-        .filter_map(move |file| match read_parquet(&file) {
+        .filter_map(move |file| match read_parquet(file) {
             Ok(r) => Some(r),
             Err(e) => {
                 warn!("Failed to read Parquet file {}", e);
@@ -398,7 +398,7 @@ fn main() {
 mod tests {
     use super::{run, Args};
     use crate::create_schema;
-    use dicom_structs_core::parquet::dicom_file_to_parquet;
+    use dicom_metadata::parquet::dicom_file_to_parquet;
     use std::path::Path;
     use std::path::PathBuf;
 
@@ -442,7 +442,7 @@ mod tests {
     #[test]
     fn test_create_schema() {
         let parquet_dir = tempfile::tempdir().unwrap();
-        let (parquet_path_1, parquet_path_2) = setup_test_files(&parquet_dir.path());
+        let (parquet_path_1, parquet_path_2) = setup_test_files(parquet_dir.path());
         let paths = vec![parquet_path_1, parquet_path_2];
         let schema = create_schema(&paths).unwrap();
         let num_fields = schema.fields().len();
@@ -458,7 +458,7 @@ mod tests {
     #[test]
     fn test_main() {
         let parquet_dir = tempfile::tempdir().unwrap();
-        setup_test_files(&parquet_dir.path());
+        setup_test_files(parquet_dir.path());
         let source_dir = parquet_dir.path();
 
         let output_path = source_dir.join("output.parquet");

@@ -1,11 +1,11 @@
 use clap::Parser;
 use dicom::dictionary_std::tags;
-use dicom_structs_core::dicom::{is_dicom_file, open_dicom};
+use dicom_metadata::dicom::{is_dicom_file, open_dicom};
+use dicom_metadata::error::Error;
 use indicatif::{ParallelProgressIterator, ProgressBar, ProgressStyle};
 use log::{error, info, warn};
 use rayon::prelude::*;
 use rust_search::SearchBuilder;
-use std::io::Error;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -36,31 +36,30 @@ fn symlink_dicom_file(
     resolve: bool,
 ) -> Result<PathBuf, Error> {
     // Open and read
-    let dicom = open_dicom(file, true)?;
+    let dicom = open_dicom(file, true).map_err(|e| Error::Whatever {
+        message: format!("Failed to open DICOM file: {}", e),
+        source: Some(Box::new(e)),
+    })?;
 
     // Read SOPInstanceUID and StudyInstanceUID (required fields)
     let sop_instance_uid = dicom
         .element(tags::SOP_INSTANCE_UID)
-        .map_err(|_| {
-            Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to read SOPInstanceUID".to_string(),
-            )
+        .map_err(|_| Error::Whatever {
+            message: "Failed to read SOPInstanceUID".to_string(),
+            source: None,
         })?
         .value()
         .to_str()
-        .map_err(|_| {
-            Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to convert SOPInstanceUID to str".to_string(),
-            )
+        .map_err(|_| Error::Whatever {
+            message: "Failed to convert SOPInstanceUID to str".to_string(),
+            source: None,
         })
         .and_then(|s| {
             if s.is_empty() {
-                Err(Error::new(
-                    std::io::ErrorKind::Other,
-                    "SOPInstanceUID is empty".to_string(),
-                ))
+                Err(Error::Whatever {
+                    message: "SOPInstanceUID is empty".to_string(),
+                    source: None,
+                })
             } else {
                 Ok(s)
             }
@@ -68,26 +67,22 @@ fn symlink_dicom_file(
 
     let study_instance_uid = dicom
         .element(tags::STUDY_INSTANCE_UID)
-        .map_err(|_| {
-            Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to read StudyInstanceUID".to_string(),
-            )
+        .map_err(|_| Error::Whatever {
+            message: "Failed to read StudyInstanceUID".to_string(),
+            source: None,
         })?
         .value()
         .to_str()
-        .map_err(|_| {
-            Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to convert StudyInstanceUID to str".to_string(),
-            )
+        .map_err(|_| Error::Whatever {
+            message: "Failed to convert StudyInstanceUID to str".to_string(),
+            source: None,
         })
         .and_then(|s| {
             if s.is_empty() {
-                Err(Error::new(
-                    std::io::ErrorKind::Other,
-                    "StudyInstanceUID is empty".to_string(),
-                ))
+                Err(Error::Whatever {
+                    message: "StudyInstanceUID is empty".to_string(),
+                    source: None,
+                })
             } else {
                 Ok(s)
             }
@@ -104,16 +99,25 @@ fn symlink_dicom_file(
     );
 
     // Create parent directories if they don't exist
-    std::fs::create_dir_all(output_file.parent().unwrap())?;
+    std::fs::create_dir_all(output_file.parent().unwrap()).map_err(|e| Error::Whatever {
+        message: format!("Failed to create directory: {}", e),
+        source: Some(Box::new(e)),
+    })?;
 
     // If the source file is a symlink, resolve it first
     let file = if resolve {
-        file.canonicalize()?
+        file.canonicalize().map_err(|e| Error::Whatever {
+            message: format!("Failed to canonicalize path: {}", e),
+            source: Some(Box::new(e)),
+        })?
     } else {
         file.clone()
     };
 
-    symlink(file, output_file.clone())?;
+    symlink(file, output_file.clone()).map_err(|e| Error::Whatever {
+        message: format!("Failed to create symlink: {}", e),
+        source: Some(Box::new(e)),
+    })?;
     assert!(
         output_file.is_symlink(),
         "Output file {:?} is not a symlink",
