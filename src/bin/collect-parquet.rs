@@ -16,7 +16,7 @@ use parquet::file::reader::{FileReader, SerializedFileReader};
 use rayon::prelude::*;
 use rust_search::SearchBuilder;
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 use std::time::Instant;
@@ -192,14 +192,14 @@ fn cast_record_to_schema(record: &RecordBatch, schema: &Schema) -> Result<Record
 
 /// Get the path to a shard file
 #[inline]
-fn shard_path(path: &PathBuf, index: usize) -> PathBuf {
+fn shard_path(path: &Path, index: usize) -> PathBuf {
     let shard_extension = format!("{:05}.parquet", index);
     path.with_extension("").with_extension(shard_extension)
 }
 
 /// Opens a new shard file
 #[inline]
-fn open_output_shard(path: &PathBuf, index: usize) -> Result<File, Error> {
+fn open_output_shard(path: &Path, index: usize) -> Result<File, Error> {
     let shard_path = shard_path(path, index);
     File::create(shard_path).map_err(|e| Error::Whatever {
         message: format!("Failed to create output file: {}", e),

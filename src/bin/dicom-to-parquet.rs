@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use rust_search::SearchBuilder;
 use std::collections::HashMap;
 use std::io::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use thiserror::Error;
@@ -52,7 +52,7 @@ fn find_dicom_files(dir: &PathBuf) -> impl Iterator<Item = PathBuf> {
 }
 
 fn convert_dicom_file(
-    file: &PathBuf,
+    file: &Path,
     output_dir: &PathBuf,
     header_only: bool,
     hash_pixel_data: bool,
@@ -141,14 +141,13 @@ fn convert_dicom_file(
 // Convert all DICOM files to parquet
 fn convert_dicom_files<'a>(
     files: Vec<&'a PathBuf>,
-    output_dir: &'a PathBuf,
+    output_dir: &'a Path,
     header_only: bool,
     hash_pixel_data: bool,
     overrides: Option<&HashMap<String, String>>,
     snake_case: bool,
 ) -> Vec<PathBuf> {
     // Prepare args
-    let header_only = header_only;
     let output_dir = output_dir.canonicalize().unwrap();
 
     // Create progress bar

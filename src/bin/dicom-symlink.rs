@@ -7,7 +7,7 @@ use log::{error, info, warn};
 use rayon::prelude::*;
 use rust_search::SearchBuilder;
 use std::os::unix::fs::symlink;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// Find the files to be processed with a progress bar
@@ -30,11 +30,7 @@ fn find_dicom_files(dir: &PathBuf) -> impl Iterator<Item = PathBuf> {
         .filter(move |file| is_dicom_file(file, false) && file.is_file())
 }
 
-fn symlink_dicom_file(
-    file: &PathBuf,
-    output_dir: &PathBuf,
-    resolve: bool,
-) -> Result<PathBuf, Error> {
+fn symlink_dicom_file(file: &Path, output_dir: &PathBuf, resolve: bool) -> Result<PathBuf, Error> {
     // Open and read
     let dicom = open_dicom(file, true).map_err(|e| Error::Whatever {
         message: format!("Failed to open DICOM file: {}", e),
@@ -111,7 +107,7 @@ fn symlink_dicom_file(
             source: Some(Box::new(e)),
         })?
     } else {
-        file.clone()
+        file.to_path_buf()
     };
 
     symlink(file, output_file.clone()).map_err(|e| Error::Whatever {
@@ -129,7 +125,7 @@ fn symlink_dicom_file(
 /// Create symlinks for all DICOM files
 fn symlink_dicom_files<'a>(
     files: Vec<&'a PathBuf>,
-    output_dir: &'a PathBuf,
+    output_dir: &'a Path,
     resolve: bool,
 ) -> Vec<PathBuf> {
     // Prepare args
